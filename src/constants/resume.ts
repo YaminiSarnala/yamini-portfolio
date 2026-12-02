@@ -109,6 +109,9 @@ export type Project = {
    */
   playStoreUrl?: string;
   appStoreUrl?: string;
+  /** Listing name when a store shows the app under a different name than `name`. */
+  playStoreName?: string;
+  appStoreName?: string;
   /** Still being built — shows an "In development" badge instead of a store link. */
   inDevelopment?: boolean;
 };
@@ -128,7 +131,11 @@ export const projects: Project[] = [
       'Site photo calendar and live CCTV cameras',
       'Chat, notifications, multi-language and dark mode',
     ],
-    inDevelopment: true,
+    playStoreUrl: 'https://play.google.com/store/apps/details?id=com.crewnbuild.app',
+    appStoreUrl: 'https://apps.apple.com/in/app/crew-build/id6832443486',
+    // Same app, listed under different names on each store.
+    playStoreName: 'CrewNBuild',
+    appStoreName: 'Crew&Build',
   },
   {
     name: 'TapCure',

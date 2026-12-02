@@ -7,29 +7,37 @@ import { projects, type Project } from '@/constants/resume';
 type StoreLink = { url: string; label: string; icon: 'logo-apple' | 'logo-google-playstore' };
 
 /**
- * Pick the store link that matches the viewer's device.
- *
- * An iPhone user sent to Google Play cannot install anything, so iOS prefers the
- * App Store and everything else prefers Play. Not every app ships on both
- * platforms, so each falls back to the other rather than showing no link at all —
- * and because the label is derived from the URL that's actually opened, the
- * button can never say "Google Play" while opening the App Store.
+ * All store links for a project, the viewer's native store first (App Store on
+ * iOS, Google Play elsewhere). Each becomes its own button, and every label is
+ * derived from the URL it opens, so a button can never say "Google Play" while
+ * opening the App Store.
  */
-function getStoreLink(project: Project): StoreLink | null {
+function getStoreLinks(project: Project): StoreLink[] {
   const apple: StoreLink | null = project.appStoreUrl
-    ? { url: project.appStoreUrl, label: 'View on the App Store', icon: 'logo-apple' }
+    ? {
+        url: project.appStoreUrl,
+        label: project.appStoreName ? `${project.appStoreName} · App Store` : 'App Store',
+        icon: 'logo-apple',
+      }
     : null;
 
   const google: StoreLink | null = project.playStoreUrl
-    ? { url: project.playStoreUrl, label: 'View on Google Play', icon: 'logo-google-playstore' }
+    ? {
+        url: project.playStoreUrl,
+        label: project.playStoreName ? `${project.playStoreName} · Google Play` : 'Google Play',
+        icon: 'logo-google-playstore',
+      }
     : null;
 
-  return Platform.OS === 'ios' ? (apple ?? google) : (google ?? apple);
+  // Every listed store gets its own button; the viewer's native store goes first.
+  const ordered = Platform.OS === 'ios' ? [apple, google] : [google, apple];
+  return ordered.filter((s): s is StoreLink => s !== null);
 }
 
 function ProjectCard({ project }: { project: Project }) {
   const t = useTheme();
-  const store = getStoreLink(project);
+  const stores = getStoreLinks(project);
+  const store = stores[0] ?? null;
 
   // On an iPhone, an app that has only shipped on Android. Saying so reads
   // better on a portfolio than a bare Google Play button an iOS visitor
@@ -88,36 +96,33 @@ function ProjectCard({ project }: { project: Project }) {
         </View>
       ) : null}
 
-      {store && !building ? (
-        <View
-          style={[
-            styles.storeBtn,
-            iosPending
-              ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: t.border }
-              : { backgroundColor: t.accent },
-          ]}>
-          <Ionicons name={store.icon} size={16} color={iosPending ? t.muted : '#fff'} />
-          <Text style={[styles.storeBtnText, iosPending && { color: t.muted }]}>
-            {store.label}
-          </Text>
+      {stores.length > 0 && !building ? (
+        <View style={styles.storeRow}>
+          {stores.map((s) => (
+            <Pressable
+              key={s.url}
+              onPress={() => openURL(s.url)}
+              accessibilityRole="link"
+              accessibilityLabel={`${project.name} on ${s.label}`}
+              style={({ pressed }) => [
+                styles.storeBtn,
+                iosPending
+                  ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: t.border }
+                  : { backgroundColor: t.accent },
+                { opacity: pressed ? 0.85 : 1 },
+              ]}>
+              <Ionicons name={s.icon} size={16} color={iosPending ? t.muted : '#fff'} />
+              <Text style={[styles.storeBtnText, iosPending && { color: t.muted }]}>
+                {s.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
       ) : null}
     </>
   );
 
-  if (!store || building) {
-    return <Card>{body}</Card>;
-  }
-
-  return (
-    <Pressable
-      onPress={() => openURL(store.url)}
-      accessibilityRole="link"
-      accessibilityLabel={`${project.name} — ${store.label}`}
-      style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}>
-      <Card>{body}</Card>
-    </Pressable>
-  );
+  return <Card>{body}</Card>;
 }
 
 export default function Projects() {
@@ -140,7 +145,11 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 7 },
   feature: { fontSize: 14 },
+  storeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   storeBtn: {
+    flexGrow: 1,
+    flexBasis: 140,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
